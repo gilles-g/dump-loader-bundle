@@ -58,6 +58,7 @@
     },
     "autoload-dev": {
         "psr-4": {
+            "DumpLoader\\Demo\\": "demo/src/",
             "DumpLoader\\Tests\\": "tests/"
         }
     },
