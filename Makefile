@@ -119,3 +119,21 @@ clear-kernel-cache: ## Vide le cache du kernel de test (sinon services.php compi
 .PHONY: clean
 clean: clear-kernel-cache ## Vide tous les caches d'outillage
 	rm -rf .phpunit.cache .php-cs-fixer.cache var/coverage
+
+DEMO_PORT ?= 8099
+
+.PHONY: demo-dumps
+demo-dumps: ## Genere les dumps de la demo dans demo/var/dumps
+	php demo/bin/make-dumps
+
+.PHONY: demo
+demo: demo-dumps ## Sert l'app de demo (faux client mysql) sur http://127.0.0.1:$(DEMO_PORT)/dump-loader/
+	PHP_CLI_SERVER_WORKERS=4 php -S 127.0.0.1:$(DEMO_PORT) -t demo/public demo/public/index.php
+
+.PHONY: demo-reset
+demo-reset: ## Efface l'historique, les caches et les sessions de la demo
+	rm -rf demo/var/cache demo/var/dump-loader demo/var/sessions demo/var/log demo/var/dump-loader.monitor.json
+
+.PHONY: demo-record
+demo-record: ## Enregistre les GIF et captures du README dans doc/images (Docker, Playwright, vhs, ffmpeg)
+	DEMO_PORT=$(DEMO_PORT) demo/record/record.sh

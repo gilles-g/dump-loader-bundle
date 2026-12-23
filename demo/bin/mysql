@@ -1,0 +1,22 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// Stands in for the mysql client: swallows the SQL at a steady pace, so the demo needs no server.
+const BYTES_PER_SECOND = 280_000;
+const CHUNK = 16_384;
+
+$stdin = fopen('php://stdin', 'r');
+
+while (!feof($stdin)) {
+    $chunk = fread($stdin, CHUNK);
+
+    if (false === $chunk) {
+        break;
+    }
+
+    usleep((int) (strlen($chunk) / BYTES_PER_SECOND * 1_000_000));
+}
+
+usleep(400_000);

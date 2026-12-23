@@ -1,20 +1,61 @@
 # dump-loader-bundle
 
-Load a SQL dump into your Symfony app's database from a web UI, and watch it run live.
+Load a SQL dump into your Symfony app's database from a web page, and watch it run step by step.
 
 > [!WARNING]
 > Drops every table of the target database. Dev and staging only, behind an authenticated route.
 
-- Pick a dump (`.sql`, `.sql.gz`), tick options, follow steps, progress and log in real time.
-- Abort at any time. Every job is kept in history.
-- Streaming restore: memory stays flat, whatever the dump size.
-- The monitor runs on its own kernel and keeps answering while the app cannot boot.
-- Same flow from the terminal, scriptable in CI.
-- Add your own steps: password reset, anonymization…
+![Picking a dump, ticking an option, confirming, then following the load live until every step is done](doc/images/web.gif)
+
+## Why
+
+Refreshing a staging database from a production dump means SSH access, a `zcat | mysql` you
+retype every time, then migrations, cache clear and an admin password to put back. Whoever is not
+comfortable with a terminal waits for whoever is, and nobody sees how far the restore has got.
+
+dump-loader turns that into a page: pick the dump, tick the steps, confirm. The load runs in a
+detached process, so closing the tab does not stop it, and the page follows it live.
+
+| step | what it does |
+|---|---|
+| **Empty the database** | drops every table and view of the target database |
+| **Restore the database** | streams the dump (`.sql`, `.sql.gz`) into the `mysql` client, memory stays flat |
+| **Run migrations** | `doctrine:migrations:migrate`, optional |
+| **Clear caches** | `cache:clear`, optional |
+| **your own** | any console command declared in YAML, or a PHP class |
+
+## Follow a load
+
+![A load in progress: the restore step running, its last log lines, the full log open below](doc/images/monitor-running.png)
+
+- Each step shows its status, its duration and, while it runs, its last log lines. The full log
+  opens below.
+- **Abort this load** stops the running step and the job. Every job is kept in history, with who
+  asked for it.
+- The monitor runs on its own kernel, mounted before your app's. It keeps answering while the
+  `DROP TABLE` leaves your app unable to boot.
+
+![A completed load: every step ticked with its duration](doc/images/monitor-completed.png)
+
+## From the terminal
+
+![dump-loader:load in a terminal: pick a dump, tick an option, confirm, follow the progress bar, then the final report](doc/images/cli.gif)
+
+The same flow, the same rules and the same history as the web page. Interactive by default, fully
+scripted with `-n`, exit code `0` only when the load completed:
+
+```bash
+bin/console dump-loader:load
+bin/console dump-loader:load prod.sql.gz --option=run_migrations --force -n
+```
+
+With [`symfony/tui`](https://symfony.com/doc/current/tui.html) installed you get the rich terminal
+UI above, otherwise plain console output.
 
 ## Requirements
 
-- PHP 8.4+ with `zlib` and `pdo_mysql`, Symfony 6.4, 7.4 or 8.1+
+- PHP 8.4+ with `zlib`, `pdo_mysql` and, for `dump-loader:load`, `pcntl`
+- Symfony 6.4, 7.4 or 8.1+
 - MySQL or MariaDB, and the `mysql` client in the PHP image
 - `clear_env = no` in the php-fpm pool
 - `var/dump-loader` writable, `bin/console` executable by php-fpm
@@ -81,14 +122,7 @@ Then check the host, drop a dump in `var/dumps` and open `/dump-loader`:
 bin/console dump-loader:check
 ```
 
-## Command line
-
-```bash
-bin/console dump-loader:load
-bin/console dump-loader:load dumps/prod.sql.gz --option=run_migrations --force -n
-```
-
-Interactive by default, fully scripted with `-n`. Exits `0` only if the load completed.
+![The dashboard: available dumps, the load form with its options, the history](doc/images/dashboard.png)
 
 ## Run a command after the load
 
@@ -100,8 +134,18 @@ dump_loader:
             command: ['dbal:run-sql', 'UPDATE admin_user SET password = "%env(ADMIN_PASSWORD)%" WHERE id = 1']
 ```
 
-Shows up as a checkbox in the UI. Need PHP? Implement `DumpLoader\Step\OptionalStep`, see
-[custom steps](doc/steps.md).
+It shows up as a checkbox in the page and as an `--option` on the command line. Need PHP? Implement
+`DumpLoader\Step\OptionalStep`, see [custom steps](doc/steps.md).
+
+## Try it
+
+The repository ships a small demo app: the real bundle, three generated dumps, and a stand-in for
+the `mysql` client that swallows the SQL at a steady pace, so no database server is needed.
+
+```bash
+make install
+make demo        # http://127.0.0.1:8099/dump-loader/
+```
 
 ## Documentation
 
@@ -115,6 +159,9 @@ Shows up as a checkbox in the UI. Need PHP? Implement `DumpLoader\Step\OptionalS
 ## Contributing
 
 Run `make quality` before opening a pull request. `make help` lists every target.
+
+The animations and screenshots of this page are recorded from the demo app: `make demo-record`
+rewrites `doc/images/` (needs Docker, Playwright with Chromium, `vhs` and `ffmpeg`).
 
 ## License
 
