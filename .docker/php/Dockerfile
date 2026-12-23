@@ -14,7 +14,7 @@ RUN apt-get update \
 
 RUN command -v mysql >/dev/null || ln -s "$(command -v mariadb)" /usr/local/bin/mysql
 
-RUN docker-php-ext-install -j"$(nproc)" pdo_mysql
+RUN docker-php-ext-install -j"$(nproc)" pcntl pdo_mysql
 
 RUN pecl install pcov \
     && docker-php-ext-enable pcov
